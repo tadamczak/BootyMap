@@ -119,3 +119,5 @@ already filtered out. Unsupported or replaced renderers pause clipping with a
 status message. The optional icon panel supports the known `pfQuestIcon` launcher
 while keeping quest pins with pfQuest. pfQuest files and the pfUI namespace stay
 unchanged.
+
+With current BootyProfiler installed, **Booty Diagnostics → Profile Booty** can measure selected BootyMap operations after you select the addon and press **Start**. **Stop** ends the capture. The report covers the listed Lua entry points; it does not measure total addon CPU, RAM or disk size.
