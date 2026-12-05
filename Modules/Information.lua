@@ -1,7 +1,7 @@
 local Map = BootyMap
 local Information = {}
 Map.Modules.Information = Information
-local UI, Service = (Map.UI or BootyLib.UI).Components, Map.Services.Information
+local UI, Service = (Map.UI or BootyLib.UI).ComponentsAPI, Map.Services.Information
 local state = {active = false, elapsed = 0, clockElapsed = 0, updates = 0}
 local frame, clockText, coordsText, clockRow, coordsRow, options, lastClock, lastCoords, wasOpen
 local fonts = {friz = "Fonts\\FRIZQT__.TTF", arial = "Fonts\\ARIALN.TTF"}

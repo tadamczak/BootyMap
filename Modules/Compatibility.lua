@@ -91,7 +91,7 @@ function Compatibility.Apply(value, mapWidth, mapHeight)
     shapeLease = lease; Env().GetMinimapShape = lease.guard
     if value.pfQuestClip then
         if not events then
-            events = (Map.UI or BootyLib.UI).Components.CreateContainer("BootyMapCompatibilityEvents", UIParent)
+            events = (Map.UI or BootyLib.UI).ComponentsAPI.CreateContainer("BootyMapCompatibilityEvents", UIParent)
             events:SetScript("OnEvent", function() Quest() end)
             state.frame = events
         end

@@ -1,7 +1,7 @@
 local Map = BootyMap
 local Native = {}
 Map.Modules.NativeMinimap = Native
-local UI = (Map.UI or BootyLib.UI).Components
+local UI = (Map.UI or BootyLib.UI).ComponentsAPI
 local Assert = assert
 local function Fail(message) Assert(false, message) end
 local state = {active = false, editing = false, restorationBlocked = false, foreignChanges = 0, compatibility = "",

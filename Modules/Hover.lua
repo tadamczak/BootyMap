@@ -1,6 +1,6 @@
 local Hover = {}
 BootyMap.Modules.Hover = Hover
-local UI = (BootyMap.UI or BootyLib.UI).Components
+local UI = (BootyMap.UI or BootyLib.UI).ComponentsAPI
 local state = {active = false, factor = 1}
 local api, frame, options, roots, targets, wait, elapsed, from, destination
 function Hover.Configure(value) api = value end

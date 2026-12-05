@@ -1,5 +1,5 @@
 local Map = BootyMap
-local UI = Map.UI.Components
+local UI = Map.UI.ComponentsAPI
 local Overview = {}
 Map.Modules.Overview = Overview
 function Overview.Create(parent, host)
