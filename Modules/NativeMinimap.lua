@@ -549,7 +549,7 @@ local function Editor()
     editor = UI.CreateContainer("BootyMapEditOverlay", Minimap)
     state.editFrame = editor
     editor:SetAllPoints(Minimap); editor:SetFrameStrata("DIALOG"); editor:SetFrameLevel(Minimap:GetFrameLevel() + 30)
-    UI.Window.ApplyProjectSurface(editor); editor:SetBackdropColor(0.015, 0.015, 0.015, 0.25)
+    UI.Window.ApplyProjectSurface(editor, nil, nil, 0.25)
     editor:EnableMouse(true); editor:RegisterForDrag("LeftButton")
     editor:SetScript("OnDragStart", function() Callback(DragStart) end)
     editor:SetScript("OnDragStop", function() Callback(DragStop) end)

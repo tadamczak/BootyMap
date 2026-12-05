@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.16 — 2026-12-05
+
+- Apply the minimap edit overlay through BootyLib.
+
 ## 0.1.0-dev.15 — 2026-10-22
 
 - Expose explicit on-demand timing targets for Booty Diagnostics without idle scanning or memory measurements.

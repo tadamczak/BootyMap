@@ -4,7 +4,7 @@
 
 BootyMap customizes the native World of Warcraft 1.12 minimap. Move and resize
 the map, choose its shape and appearance, and arrange its native indicators.
-Use it on its own with BootyLib or inside Booty Suite.
+Use it on its own with BootyLib 0.2.0-dev.1 or later, or inside Booty Suite.
 
 ## Contents
 
