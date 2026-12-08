@@ -1,6 +1,6 @@
 local Map = BootyMap
 local Compatibility = {}
-Map.Modules.Compatibility = Compatibility
+Map.Adapters.Compatibility = Compatibility
 local state = {clippedPins = 0, status = ""}
 local shapeLease, questLease, events, options, width, height, ownedMask
 local function Env() return type(getfenv) == "function" and getfenv(0) or _G end
@@ -45,9 +45,9 @@ local function Quest()
         -- Keep pfQuest's renderer, cache, visibility rules, tooltips and nodes.
         -- Its public method accepts only self; native this/event remain intact.
         local result = lease.original(self)
-        if lease.enabled and ownedMask and self == lease.owner and Map.Modules.NativeMinimap.OwnsGeometry() then
+        if lease.enabled and ownedMask and self == lease.owner and Map.Adapters.NativeMinimap.OwnsGeometry() then
             local ok, reason = pcall(PinClip, lease, self)
-            if not ok then Map.Modules.NativeMinimap.ReportInformationFailure(tostring(reason)) end
+            if not ok then Map.Adapters.NativeMinimap.ReportInformationFailure(tostring(reason)) end
         end
         return result
     end
@@ -81,7 +81,7 @@ function Compatibility.Apply(value, mapWidth, mapHeight)
     options, width, height, ownedMask = value, mapWidth, mapHeight, true
     local lease = {original = Env().GetMinimapShape, enabled = true}
     lease.guard = function()
-        if lease.enabled and ownedMask and Map.Modules.NativeMinimap.OwnsGeometry() then
+        if lease.enabled and ownedMask and Map.Adapters.NativeMinimap.OwnsGeometry() then
             if options.shape == "rounded" or options.shape == "octagon" then return "ROUND" end
             return "SQUARE"
         end

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.18 — 2026-12-08
+
+- Organize lifecycle, settings, minimap adapters and information/hover features by responsibility. Existing appearance, saved settings, profiles and public APIs remain unchanged.
+
 ## 0.1.0-dev.17 — 2026-12-05
 
 - Update shared UI integration. Requires BootyLib 0.2.0-dev.2 or later.

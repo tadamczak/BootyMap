@@ -1,5 +1,5 @@
 local Hover = {}
-BootyMap.Modules.Hover = Hover
+BootyMap.Features.Hover.Controller = Hover
 local UI = (BootyMap.UI or BootyLib.UI).ComponentsAPI
 local state = {active = false, factor = 1}
 local api, frame, options, roots, targets, wait, elapsed, from, destination
@@ -10,7 +10,7 @@ local function CancelTimer()
     wait, elapsed = nil, nil
 end
 local function IsOver()
-    if not Minimap:IsVisible() then return false end
+    if not BootyMap.Adapters.NativeMinimap.IsVisible() then return false end
     local x, y = GetCursorPosition()
     for _, record in ipairs(roots) do
         local region = record.frame
@@ -26,7 +26,7 @@ end
 local function SetFactor(value)
     state.factor = value
     for _, target in ipairs(targets) do api.animateAlpha(target.record, target.base * value) end
-    BootyMap.Modules.Information.SetHoverPaused(options.hoverInformation and value == 0)
+    BootyMap.Features.Information.Controller.SetHoverPaused(options.hoverInformation and value == 0)
 end
 local function Tick(delta)
     if wait then
@@ -67,8 +67,8 @@ function Hover.Stop()
     if targets then for _, target in ipairs(targets) do api.releaseAlpha(target.record) end end
     roots, targets, options = nil, nil, nil
     state.factor = 1
-    BootyMap.Modules.Information.SetHoverPaused(false)
-    BootyMap.Modules.Information.SetHoverRows(false)
+    BootyMap.Features.Information.Controller.SetHoverPaused(false)
+    BootyMap.Features.Information.Controller.SetHoverRows(false)
 end
 local function Hidden()
     CancelTimer()
@@ -82,7 +82,7 @@ function Hover.Apply(value, rootRecords, targetRecords)
     if table.getn(targetRecords) == 0 then return end
     options, roots, targets = value, rootRecords, targetRecords
     if not frame then
-        frame = UI.CreateContainer("BootyMapHoverTransitions", Minimap)
+        frame = UI.CreateContainer("BootyMapHoverTransitions", BootyMap.Adapters.NativeMinimap.GetFrame())
         frame:SetScript("OnHide", function()
             local ok, reason = pcall(Hidden)
             if not ok then api.failure(tostring(reason)) end
@@ -94,7 +94,7 @@ function Hover.Apply(value, rootRecords, targetRecords)
         state.frame = frame
     end
     state.active = true
-    BootyMap.Modules.Information.SetHoverRows(true)
+    BootyMap.Features.Information.Controller.SetHoverRows(true)
     for _, record in ipairs(roots) do api.bind(record, true) end
     local factor = (api.force() or IsOver()) and 1 or value.hoverIdleAlpha
     for _, target in ipairs(targets) do api.initialAlpha(target.record, target.base * factor) end

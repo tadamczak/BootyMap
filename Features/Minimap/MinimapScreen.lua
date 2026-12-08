@@ -1,7 +1,7 @@
 local Map = BootyMap
 local UI = Map.UI.ComponentsAPI
 local Overview = {}
-Map.Modules.Overview = Overview
+Map.Features.Minimap.Screen = Overview
 function Overview.Create(parent, host)
     local frame = UI.CreateContainer(nil, parent)
     frame:SetAllPoints(parent)
@@ -28,7 +28,7 @@ function Overview.Create(parent, host)
         view:Refresh()
     end
     settings:SetScript("OnClick", function() host.OpenSettings() end)
-    edit:SetScript("OnClick", function() Result(Map.Core.Runtime.SetEditing(not Map.Modules.NativeMinimap.GetState().editing)) end)
+    edit:SetScript("OnClick", function() Result(Map.Core.Runtime.SetEditing(not Map.Adapters.NativeMinimap.GetState().editing)) end)
     enabled:SetScript("OnClick", function()
         local store, failure = Map.Database.Ensure()
         if not store then host.Print(failure); return end
@@ -58,13 +58,13 @@ function Overview.Create(parent, host)
     end
     function view:Refresh()
         if not frame:IsVisible() then return end
-        local runtime, native = Map.Core.Runtime.GetState(), Map.Modules.NativeMinimap.GetState()
+        local runtime, native = Map.Core.Runtime.GetState(), Map.Adapters.NativeMinimap.GetState()
         local store, failure = Map.Database.Ensure()
         local message = native.active and "Minimap customizations are active." or "Native minimap customizations are disabled."
         if native.editing then message = message .. " Edit mode: drag the minimap to move it." end
         if native.buttonStatus ~= "" then message = message .. "\n" .. native.buttonStatus
         elseif native.buttonCount > 0 then message = message .. "\nAddon panel: " .. native.buttonCount .. " buttons." end
-        local compatibility = Map.Modules.Compatibility.GetState()
+        local compatibility = Map.Adapters.Compatibility.GetState()
         if compatibility.status ~= "" then message = message .. "\n" .. compatibility.status end
         if native.compatibility and native.compatibility ~= "" then message = message .. "\n" .. tostring(native.compatibility) end
         if native.foreignChanges and native.foreignChanges > 0 then
@@ -79,7 +79,7 @@ function Overview.Create(parent, host)
     function view:Show() frame:Show(); self:Refresh(); return true end
     function view:Hide() frame:Hide(); return true end
     frame:SetScript("OnHide", function()
-        if Map.Modules.NativeMinimap.GetState().editing then
+        if Map.Adapters.NativeMinimap.GetState().editing then
             local ok, failure = Map.Core.Runtime.SetEditing(false)
             if not ok then host.Print(failure) end
         end

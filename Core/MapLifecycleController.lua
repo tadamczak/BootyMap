@@ -1,6 +1,6 @@
 local Map = BootyMap
 local Assert = assert
-local Configuration, Native = Map.Services.Configuration, Map.Modules.NativeMinimap
+local Configuration, Native = Map.Services.Configuration, Map.Adapters.NativeMinimap
 local Runtime = {}
 Map.Core.Runtime = Runtime
 local state = {initialized = false, stopped = false, batchDepth = 0}
@@ -90,7 +90,7 @@ function Runtime.GetState() return state end
 function Runtime.IsAvailable() return state.initialized and not state.stopped end
 function Runtime.IsBusy() return Native.GetState().editing == true end
 function Runtime.CreateView(parent, host)
-    if not state.view then state.view = Map.Modules.Overview.Create(parent, host) end
+    if not state.view then state.view = Map.Features.Minimap.Screen.Create(parent, host) end
     return state.view
 end
 function Runtime.Start()

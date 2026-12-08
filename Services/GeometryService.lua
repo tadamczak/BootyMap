@@ -27,3 +27,21 @@ function Geometry.Mask(shape)
     if shape == "rounded" or shape == "octagon" then return "Interface\\AddOns\\BootyLib\\Assets\\Minimap\\" .. shape .. ".tga" end
     return "Interface\\Buttons\\WHITE8X8"
 end
+
+function Geometry.ClampPosition(x, y, options, scaleRatio, width, height)
+    local widthMap, heightMap = Geometry.Dimensions(options)
+    local ratio = scaleRatio / 2
+    local half, halfY = widthMap * ratio, heightMap * ratio
+    x, y = math.max(half, math.min(width - half, x)), math.max(halfY, math.min(height - halfY, y))
+    if options.snap then
+        if x - half < 12 then x = half elseif width - x - half < 12 then x = width - half end
+        if y - halfY < 12 then y = halfY elseif height - y - halfY < 12 then y = height - halfY end
+    end
+    return x, y
+end
+function Geometry.InformationSide(side, options, y, half, ratio, screenHeight)
+    local required = (options.zoneFontSize + 12 + 2 * (options.informationFontSize + 6)) * ratio
+    if side == "bottom" and y * ratio - half < required then return "top" end
+    if side == "top" and screenHeight - y * ratio - half < required then return "bottom" end
+    return side
+end

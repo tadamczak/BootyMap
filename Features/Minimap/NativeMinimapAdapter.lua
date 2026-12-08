@@ -1,6 +1,6 @@
 local Map = BootyMap
 local Native = {}
-Map.Modules.NativeMinimap = Native
+Map.Adapters.NativeMinimap = Native
 local UI = (Map.UI or BootyLib.UI).ComponentsAPI
 local Assert = assert
 local function Fail(message) Assert(false, message) end
@@ -290,7 +290,7 @@ local function Shape(options)
         mask.guard = function(owner, texturePath)
             if owner == Minimap then
                 owned.foreign = true
-                Map.Modules.Compatibility.SetMaskOwned(false)
+                Map.Adapters.Compatibility.SetMaskOwned(false)
                 if owned.enabled then
                     if pingSlot then pingSlot.enabled = false end
                     Note("Another addon changed the minimap mask; BootyMap will preserve it.")
@@ -491,16 +491,8 @@ local function MapCenter()
     return x * ratio, y * ratio
 end
 local function ClampPosition(x, y, options)
-    local widthMap, heightMap = Map.Services.Geometry.Dimensions(options)
-    local ratio = Minimap:GetEffectiveScale() / UIParent:GetEffectiveScale() / 2
-    local half, halfY = widthMap * ratio, heightMap * ratio
-    local width, height = UIParent:GetWidth(), UIParent:GetHeight()
-    x, y = math.max(half, math.min(width - half, x)), math.max(halfY, math.min(height - halfY, y))
-    if options.snap then
-        if x - half < 12 then x = half elseif width - x - half < 12 then x = width - half end
-        if y - halfY < 12 then y = halfY elseif height - y - halfY < 12 then y = height - halfY end
-    end
-    return x, y
+    return Map.Services.Geometry.ClampPosition(x, y, options, Minimap:GetEffectiveScale() / UIParent:GetEffectiveScale(),
+        UIParent:GetWidth(), UIParent:GetHeight())
 end
 local function Position(x, y, options)
     x, y = ClampPosition(x, y, options)
@@ -529,7 +521,7 @@ local function DragStart()
     Property(record, "points", ReadPoints, SetPoints, ReadPoints(record.frame))
     dragPoints = ReadPoints(record.frame); dragging = true
     Must(record.frame.StartMoving, record.frame)
-    Map.Modules.Hover.Enter()
+    Map.Features.Hover.Controller.Enter()
 end
 local function DragStop()
     if not dragging then return end
@@ -540,7 +532,7 @@ local function DragStop()
     local x, y = MapCenter()
     x, y = Position(x, y, store.preferences)
     if positionObserver then Must(positionObserver, x, y) end
-    Map.Modules.Information.Apply(store.preferences)
+    Map.Features.Information.Controller.Apply(store.preferences)
     if store.preferences.collectButtons then Must(Native.RefreshButtons) end
     if not store.preferences.collectButtons then Must(Native.RefreshHover) end
 end
@@ -707,7 +699,7 @@ local function Buttons(options)
     local half, halfY = Minimap:GetWidth() * ratio / 2, Minimap:GetHeight() * ratio / 2
     local pw, ph = buttonPanel:GetWidth(), buttonPanel:GetHeight()
     local side, screenW, screenH = options.buttonSide, UIParent:GetWidth(), UIParent:GetHeight()
-    local panelGap = Map.Modules.Information.GetPanelGap
+    local panelGap = Map.Features.Information.Controller.GetPanelGap
     -- When the map touches a screen edge, prefer the opposite side over
     -- clamping a panel on top of the map. Persist the user's requested side.
     if side == "top" and y + halfY + panelGap(side) + ph > screenH then side = "bottom"
@@ -745,11 +737,11 @@ function Native.RefreshButtons()
     return Native.RefreshHover()
 end
 local function HoverEnter(original)
-    Callback(Map.Modules.Hover.Enter)
+    Callback(Map.Features.Hover.Controller.Enter)
     if original then Callback(original) end
 end
 local function HoverLeave(original)
-    Callback(Map.Modules.Hover.Leave)
+    Callback(Map.Features.Hover.Controller.Leave)
     if original then Callback(original) end
 end
 local function HoverApply()
@@ -762,7 +754,7 @@ local function HoverApply()
         if record then table.insert(targets, {record = record, base = record.frame:GetAlpha()}) end
     end
     -- Release the old leases before sampling baseline opacity for the next set.
-    Map.Modules.Hover.Stop()
+    Map.Features.Hover.Controller.Stop()
     Root(records.Minimap); Root(records.MinimapZoneTextButton)
     if options.hoverZone and options.zoneVisible then Target(records.MinimapZoneTextButton) end
     for _, spec in ipairs(widgetSpecs) do
@@ -772,7 +764,7 @@ local function HoverApply()
             if options.hoverNativeControls then Target(record) end
         end
     end
-    local information = Map.Modules.Information.GetState()
+    local information = Map.Features.Information.Controller.GetState()
     if information.active then
         if options.clockVisible then Root(Record("BootyMapHoverClockRow", information.clockRow)) end
         if options.coordsVisible then Root(Record("BootyMapHoverCoordsRow", information.coordsRow)) end
@@ -788,7 +780,7 @@ local function HoverApply()
         elseif options.border == "booty" and surface then Target(Record("BootyMapHoverBorder", surface)) end
     end
     if editor and Enabled(editor:IsShown()) then Root(Record("BootyMapHoverEditor", editor)) end
-    Map.Modules.Hover.Apply(options, roots, targets)
+    Map.Features.Hover.Controller.Apply(options, roots, targets)
 end
 function Native.RefreshHover()
     if not state.active or not store then return false, "Native minimap is not active." end
@@ -807,9 +799,9 @@ function Native.Stop()
         if not ran or ok == false then table.insert(failures, tostring(ran and reason or ok)) end
     end
     Attempt(CancelDrag)
-    Attempt(Map.Modules.Compatibility.Stop)
-    Attempt(Map.Modules.Hover.Stop)
-    Attempt(Map.Modules.Information.Stop)
+    Attempt(Map.Adapters.Compatibility.Stop)
+    Attempt(Map.Features.Hover.Controller.Stop)
+    Attempt(Map.Features.Information.Controller.Stop)
     Attempt(StopButtons)
     Attempt(HideOwn, editor); Attempt(HideOwn, surface)
     local env = type(getfenv) == "function" and getfenv(0) or _G
@@ -845,7 +837,7 @@ local function ApplyAll()
     -- StartMoving writes transient anchors owned by this drag session. Resolve
     -- them before a settings/profile refresh performs ownership comparisons.
     CancelDrag()
-    Map.Modules.Hover.Stop()
+    Map.Features.Hover.Controller.Stop()
     local options = store.preferences
     state.compatibility = ""
     local map, cluster = Record("Minimap"), Record("MinimapCluster")
@@ -867,14 +859,14 @@ local function ApplyAll()
     if Finite(options.x) and Finite(options.y) then Position(options.x, options.y, options)
     else Property(cluster, "points", ReadPoints, SetPoints, nil) end
     Border(options); Zone(options); Widgets(options)
-    Map.Modules.Information.Apply(options)
+    Map.Features.Information.Controller.Apply(options)
     Buttons(options)
-    Map.Modules.Compatibility.Apply(options, mapWidth, mapHeight)
+    Map.Adapters.Compatibility.Apply(options, mapWidth, mapHeight)
     if options.shape ~= "circle" and (Global("pfQuest") or Global("pfDB")) then
         Note("pfQuest corner discovery remains circular; viewport clipping is optional. Its files and the pfUI namespace stay unchanged.")
     end
     RefreshEditor()
-    Map.Modules.Hover.Refresh()
+    Map.Features.Hover.Controller.Refresh()
 end
 function Native.Apply(value)
     if not state.active then return false, "Native minimap is not active." end
@@ -913,7 +905,7 @@ end
 function Native.ReportInformationFailure(reason) return Notify(reason) end
 function Native.SetFailureObserver(callback) failureObserver = type(callback) == "function" and callback or nil end
 function Native.SetPositionObserver(callback) positionObserver = type(callback) == "function" and callback or nil end
-Map.Modules.Hover.Configure({
+Map.Features.Hover.Controller.Configure({
     refresh = HoverApply,
     initialAlpha = function(record, value) Property(record, "alpha", ReadAlpha, SetAlpha, value) end,
     animateAlpha = function(record, value)
@@ -934,3 +926,16 @@ Map.Modules.Hover.Configure({
     force = function() return state.editing or dragging end,
     failure = Notify,
 })
+
+function Native.GetFrame() return Minimap end
+function Native.IsVisible() return Minimap:IsVisible() end
+function Native.IsWorldMapOpen()
+    local shown = WorldMapFrame and WorldMapFrame:IsShown()
+    return shown ~= nil and shown ~= false and shown ~= 0
+end
+function Native.GetScaleRatio() return Minimap:GetEffectiveScale() / UIParent:GetEffectiveScale() end
+function Native.GetInformationBounds()
+    local _, y = Minimap:GetCenter()
+    local ratio = Native.GetScaleRatio()
+    return y, Minimap:GetHeight() * ratio / 2, ratio, UIParent:GetHeight()
+end
