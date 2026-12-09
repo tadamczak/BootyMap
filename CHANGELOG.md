@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.21 — 2026-12-09
+
+- Limit information and addon-button controllers to their required native operations; preserve appearance, settings and behavior.
+
 ## 0.1.0-dev.20 — 2026-12-09
 
 - Narrow decoration and compatibility dependencies; keep UI resources out of shared minimap status without changing behavior.

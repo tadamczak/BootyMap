@@ -15,8 +15,12 @@ function Composition.Configure()
         getEditorLevel=native.GetEditorLevel,write=native.Must,hide=native.HideOwned,
         onDragStart=native.EditorDragStart,onDragStop=native.EditorDragStop,onHidden=native.EditorHidden})
     Map.Adapters.Compatibility.Configure({ownsGeometry=native.OwnsGeometry,failure=minimap.Fail,contains=Map.Services.Geometry.Contains})
-    information.Configure({native=native,failure=minimap.Fail,service=Map.Services.Information,geometry=Map.Services.Geometry,screen=Map.Features.Information.Screen})
-    buttons.Configure({native=native,state=minimap.GetState(),screen=Map.Features.AddonButtons.Screen,
+    information.Configure({native={IsWorldMapOpen=native.IsWorldMapOpen,GetFrame=native.GetFrame,
+        GetInformationBounds=native.GetInformationBounds,GetScaleRatio=native.GetScaleRatio,IsVisible=native.IsVisible,IsActive=native.IsActive},failure=minimap.Fail,service=Map.Services.Information,geometry=Map.Services.Geometry,screen=Map.Features.Information.Screen})
+    buttons.Configure({native={ReleaseButtons=native.ReleaseButtons,HideOwned=native.HideOwned,Fail=native.Fail,
+        HasButtonCollector=native.HasButtonCollector,IsButtonCandidate=native.IsButtonCandidate,VisitButtons=native.VisitButtons,
+        IsButtonInPanel=native.IsButtonInPanel,ButtonName=native.ButtonName,ReleaseButton=native.ReleaseButton,
+        DiscoverButtons=native.DiscoverButtons,FindButton=native.FindButton,GetPanelBounds=native.GetPanelBounds,PlaceButton=native.PlaceButton},state=minimap.GetState(),screen=Map.Features.AddonButtons.Screen,
         geometry=Map.Services.Geometry,informationGap=information.GetPanelGap,refresh=minimap.RefreshButtons,configuration=Map.Services.Configuration,ui=Map.UI.ComponentsAPI})
     hover.Configure({ui=Map.UI.ComponentsAPI,refresh=minimap.ApplyHover,initialAlpha=native.InitialHoverAlpha,animateAlpha=native.AnimateHoverAlpha,
         releaseAlpha=native.ReleaseHoverAlpha,bind=native.BindHover,force=native.DecorationForced,failure=minimap.Fail,
