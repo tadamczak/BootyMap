@@ -11,7 +11,10 @@ function Composition.Configure()
         compatibility=Map.Adapters.Compatibility,decoration=Map.Features.Minimap.DecorationScreen,
         screen=Map.Features.Minimap.Screen,configuration=Map.Services.Configuration})
     native.Configure({state=minimap.GetState(),maskChanged=Map.Adapters.Compatibility.SetMaskOwned,failure=minimap.Fail,hoverEnter=hover.Enter,hoverLeave=hover.Leave,dragFinished=minimap.DragFinished})
-    Map.Features.Minimap.DecorationScreen.Configure(native)
+    Map.Features.Minimap.DecorationScreen.Configure({getParent=native.GetFrame,getSurfaceLayer=native.GetSurfaceLayer,
+        getEditorLevel=native.GetEditorLevel,write=native.Must,hide=native.HideOwned,
+        onDragStart=native.EditorDragStart,onDragStop=native.EditorDragStop,onHidden=native.EditorHidden})
+    Map.Adapters.Compatibility.Configure({ownsGeometry=native.OwnsGeometry,failure=minimap.Fail,contains=Map.Services.Geometry.Contains})
     information.Configure({native=native,failure=minimap.Fail,service=Map.Services.Information,geometry=Map.Services.Geometry,screen=Map.Features.Information.Screen})
     buttons.Configure({native=native,state=minimap.GetState(),screen=Map.Features.AddonButtons.Screen,
         geometry=Map.Services.Geometry,informationGap=information.GetPanelGap,refresh=minimap.RefreshButtons,configuration=Map.Services.Configuration,ui=Map.UI.ComponentsAPI})

@@ -19,7 +19,7 @@ function Controller.Apply(options)
     end
     state.buttonStatus = ""
     if not panel then
-        panel = screen.Create(); state.buttonPanel = panel
+        panel = screen.Create()
         events = ui.CreateContainer("BootyMapButtonEvents", UIParent)
         events:SetScript("OnEvent", function() refresh() end)
     end

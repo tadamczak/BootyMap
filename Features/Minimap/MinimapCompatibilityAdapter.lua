@@ -1,6 +1,8 @@
 local Map = BootyMap
 local Compatibility = {}
 Map.Adapters.Compatibility = Compatibility
+local api
+function Compatibility.Configure(deps) api = deps end
 local state = {clippedPins = 0, status = ""}
 local shapeLease, questLease, events, options, width, height, ownedMask
 local function Env() return type(getfenv) == "function" and getfenv(0) or _G end
@@ -21,7 +23,7 @@ local function PinClip(lease, owner)
             end
             local point, relative, relativePoint, x, y = pin:GetPoint(1)
             if point == "CENTER" and relative == owner.drawlayer and relativePoint == "CENTER" and
-                not Map.Services.Geometry.Contains(options.shape, width, height, x, y, 8) then
+                not api.contains(options.shape, width, height, x, y, 8) then
                 pin:Hide(); state.clippedPins = state.clippedPins + 1
             end
         end
@@ -45,9 +47,9 @@ local function Quest()
         -- Keep pfQuest's renderer, cache, visibility rules, tooltips and nodes.
         -- Its public method accepts only self; native this/event remain intact.
         local result = lease.original(self)
-        if lease.enabled and ownedMask and self == lease.owner and Map.Adapters.NativeMinimap.OwnsGeometry() then
+        if lease.enabled and ownedMask and self == lease.owner and api.ownsGeometry() then
             local ok, reason = pcall(PinClip, lease, self)
-            if not ok then Map.Adapters.NativeMinimap.ReportInformationFailure(tostring(reason)) end
+            if not ok then api.failure(tostring(reason)) end
         end
         return result
     end
@@ -81,7 +83,7 @@ function Compatibility.Apply(value, mapWidth, mapHeight)
     options, width, height, ownedMask = value, mapWidth, mapHeight, true
     local lease = {original = Env().GetMinimapShape, enabled = true}
     lease.guard = function()
-        if lease.enabled and ownedMask and Map.Adapters.NativeMinimap.OwnsGeometry() then
+        if lease.enabled and ownedMask and api.ownsGeometry() then
             if options.shape == "rounded" or options.shape == "octagon" then return "ROUND" end
             return "SQUARE"
         end

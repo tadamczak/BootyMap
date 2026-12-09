@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.20 — 2026-12-09
+
+- Narrow decoration and compatibility dependencies; keep UI resources out of shared minimap status without changing behavior.
+
 ## 0.1.0-dev.19 — 2026-12-09
 
 - Complete separation of native ownership, feature coordination, icon-panel policy/layout and passive minimap screens without changing settings or behavior.

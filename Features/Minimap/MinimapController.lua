@@ -38,7 +38,7 @@ end
 local function UpdateEditor(options)
     local state=status
     if state.active and options and (state.editing or options.locked == false) then
-        decoration.EnsureEditor();state.editFrame=decoration.GetEditor()
+        decoration.EnsureEditor()
         native.SetMovable(true);decoration.ShowEditor()
     else
         native.CancelDrag();decoration.HideEditor();native.SetMovable(nil)
@@ -103,7 +103,7 @@ function Controller.SetEditing(value)
     if type(value) ~= "boolean" then return false,"Choose edit mode on or off." end
     if value and not status.active then return false,"Native minimap is not active." end
     local ok,reason=native.Invoke(function()
-        if value then decoration.EnsureEditor();status.editFrame=decoration.GetEditor() end
+        if value then decoration.EnsureEditor() end
         native.SetEditFlag(value);UpdateEditor(store and store.preferences)
         if status.active then native.Must(Controller.RefreshHover) end
     end)
