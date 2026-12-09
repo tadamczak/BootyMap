@@ -1,6 +1,6 @@
 local Map = BootyMap
 local Assert = assert
-local Configuration, Native = Map.Services.Configuration, Map.Adapters.NativeMinimap
+local Configuration, Minimap = Map.Services.Configuration, Map.Features.Minimap.Controller
 local Runtime = {}
 Map.Core.Runtime = Runtime
 local state = {initialized = false, stopped = false, batchDepth = 0}
@@ -22,7 +22,7 @@ local function Report(reason)
     if state.host then state.host.Print(state.failure) else BootyLib.Print("BootyMap: " .. state.failure) end
 end
 local function RejectStore(failure)
-    local restored, reason = Call(Native.Stop)
+    local restored, reason = Call(Minimap.Stop)
     if not restored then failure = tostring(failure) .. " Restoration failed: " .. tostring(reason) end
     state.failure = failure
     Refresh()
@@ -41,9 +41,9 @@ local function Sync()
     if not store then return false, failure end
     local ok, reason
     state.applying = true
-    if state.stopped or not store.enabled then ok, reason = Call(Native.Stop)
-    elseif Native.GetState().active then ok, reason = Call(Native.Apply, store)
-    else ok, reason = Call(Native.Start, store) end
+    if state.stopped or not store.enabled then ok, reason = Call(Minimap.Stop)
+    elseif Minimap.GetState().active then ok, reason = Call(Minimap.Apply, store)
+    else ok, reason = Call(Minimap.Start, store) end
     state.applying = false
     state.failure = not ok and reason or nil
     Refresh()
@@ -68,8 +68,8 @@ function Runtime.Initialize()
     local store, failure = Ensure()
     if not store then return false, failure end
     if not state.initialized then
-        Native.SetFailureObserver(Report)
-        Native.SetPositionObserver(function(x, y)
+        Minimap.SetFailureObserver(Report)
+        Minimap.SetPositionObserver(function(x, y)
             local valid, reason = Configuration.ValidateValue("x", x)
             Required(valid, reason)
             valid, reason = Configuration.ValidateValue("y", y)
@@ -88,9 +88,9 @@ end
 function Runtime.OnHostReady(host) state.host = host; return Runtime.Start() end
 function Runtime.GetState() return state end
 function Runtime.IsAvailable() return state.initialized and not state.stopped end
-function Runtime.IsBusy() return Native.GetState().editing == true end
+function Runtime.IsBusy() return Minimap.GetState().editing == true end
 function Runtime.CreateView(parent, host)
-    if not state.view then state.view = Map.Features.Minimap.Screen.Create(parent, host) end
+    if not state.view then state.view = Minimap.CreateOverview(parent, host, Runtime) end
     return state.view
 end
 function Runtime.Start()
@@ -101,7 +101,7 @@ function Runtime.Start()
 end
 function Runtime.Stop()
     state.stopped = true
-    local ok, failure = Call(Native.Stop)
+    local ok, failure = Call(Minimap.Stop)
     state.failure = not ok and failure or nil
     if state.view then state.view:Hide() end
     return ok, failure
@@ -167,7 +167,7 @@ function Runtime.SetEditing(value)
     if type(value) ~= "boolean" then return false, "Choose edit mode on or off." end
     local store, reason = Ensure()
     if not store then return false, reason end
-    local ok, failure = Call(Native.SetEditing, value)
+    local ok, failure = Call(Minimap.SetEditing, value)
     if not ok then state.failure = failure end
     Refresh()
     return ok, failure
@@ -179,7 +179,7 @@ local function ReplaceKnown(preferences, replacement)
     return result
 end
 function Runtime.ResetLayout()
-    if Native.GetState().editing then
+    if Minimap.GetState().editing then
         local ok, failure = Runtime.SetEditing(false)
         if not ok then return false, failure end
     end
@@ -191,7 +191,7 @@ function Runtime.ResetLayout()
     return Commit(store, "preferences", preferences)
 end
 function Runtime.ResetAll()
-    if Native.GetState().editing then
+    if Minimap.GetState().editing then
         local ok, failure = Runtime.SetEditing(false)
         if not ok then return false, failure end
     end
@@ -208,10 +208,10 @@ function Runtime.ApplyPreset(name)
 end
 function Runtime.Open(command)
     if command == "refresh" or command == "buttons" then
-        local ok, failure = Native.RefreshButtons()
+        local ok, failure = Minimap.RefreshButtons()
         if not ok then return false, failure end
         if command == "buttons" then
-            local native = Native.GetState()
+            local native = Minimap.GetState()
             local message = native.buttonStatus ~= "" and native.buttonStatus or native.buttonNames
             BootyLib.Print("BootyMap buttons: " .. (message ~= "" and message or "No collected buttons."))
         end
@@ -228,14 +228,14 @@ function Runtime.Open(command)
     if command == "edit" then
         local ok, failure = Runtime.Initialize()
         if not ok then return false, failure end
-        if not Native.GetState().active then
+        if not Minimap.GetState().active then
             local store, reason = Ensure()
             if not store then return false, reason end
             if not store.enabled or state.stopped then return false, "Enable BootyMap before entering edit mode." end
             ok, failure = Sync()
             if not ok then return false, failure end
         end
-        return Runtime.SetEditing(not Native.GetState().editing)
+        return Runtime.SetEditing(not Minimap.GetState().editing)
     end
     if command ~= "" and command ~= "settings" then
         return false, "Use /bm, /bm settings, /bm edit, /bm lock, /bm reset, /bm refresh, /bm buttons, /bm enable or /bm disable."
@@ -247,4 +247,9 @@ function Runtime.Open(command)
     if not state.host then return false, state.failure or "BootyMap is waiting for login." end
     if command == "settings" then return state.host.OpenSettings() end
     return state.host.OpenView("map")
+end
+
+function Runtime.GetViewStatus()
+    local store, failure = Map.Database.Ensure()
+    return state.failure or failure, store and store.enabled, store ~= nil
 end

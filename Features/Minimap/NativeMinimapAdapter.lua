@@ -1,14 +1,12 @@
 local Map = BootyMap
 local Native = {}
 Map.Adapters.NativeMinimap = Native
-local UI = (Map.UI or BootyLib.UI).ComponentsAPI
 local Assert = assert
 local function Fail(message) Assert(false, message) end
-local state = {active = false, editing = false, restorationBlocked = false, foreignChanges = 0, compatibility = "",
-    buttonCount = 0, buttonNames = "", buttonStatus = ""}
-local records, store, surface, editor, mask, pingSlot, zoneSlot = {}, nil, nil, nil, nil, nil, nil
-local failureObserver, positionObserver, dragging, dragPoints, RefreshEditor
-local buttonPanel, buttonEvents, buttonRecords = nil, nil, {}
+local state
+local records, store, mask, pingSlot, zoneSlot = {}, nil, nil, nil, nil
+local callbacks, positionObserver, dragging, dragPoints
+local buttonRecords = {}
 local foreignButtons = {}
 local nativeMask, squareMask = "Textures\\MinimapMask", "Interface\\Buttons\\WHITE8X8"
 local fonts = {friz = "Fonts\\FRIZQT__.TTF", arial = "Fonts\\ARIALN.TTF"}
@@ -192,16 +190,7 @@ end
 local function Note(message)
     state.compatibility = state.compatibility == "" and message or state.compatibility .. " " .. message
 end
-local function Notify(reason)
-    local original = tostring(reason)
-    local restored, restoreReason = Native.Stop()
-    state.failure = original .. (restored and "" or " Restoration: " .. tostring(restoreReason))
-    if failureObserver then
-        local ok, failure = Call(failureObserver, state.failure)
-        if not ok then state.failure = state.failure .. " Notification: " .. tostring(failure) end
-    end
-    return false, state.failure
-end
+local function Notify(reason) return callbacks.failure(reason) end
 local function Callback(callback, ...)
     local ok, result, second = Call(callback, unpack(arg))
     if not ok then local _, failure = Notify(result); Fail(failure) end
@@ -290,7 +279,7 @@ local function Shape(options)
         mask.guard = function(owner, texturePath)
             if owner == Minimap then
                 owned.foreign = true
-                Map.Adapters.Compatibility.SetMaskOwned(false)
+                callbacks.maskChanged(false)
                 if owned.enabled then
                     if pingSlot then pingSlot.enabled = false end
                     Note("Another addon changed the minimap mask; BootyMap will preserve it.")
@@ -451,17 +440,6 @@ local function Border(options)
         if native then Property(native, "alpha", ReadAlpha, SetAlpha, 0) end
         if top then Property(top, "alpha", ReadAlpha, SetAlpha, 0) end
     end
-    if options.border == "booty" then
-        if not surface then
-            surface = UI.CreateContainer(nil, Minimap)
-            surface:EnableMouse(false); surface:SetFrameStrata(Minimap:GetFrameStrata())
-            surface:SetFrameLevel(math.max(0, Minimap:GetFrameLevel() - 1))
-            surface:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -4, 4); surface:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 4, -4)
-        end
-        UI.Window.ApplyProjectSurface(surface)
-        Must(surface.SetBackdropColor, surface, 0.015, 0.015, 0.015, 0)
-        Must(surface.Show, surface)
-    elseif surface then Must(surface.Hide, surface) end
 end
 local function Widgets(options)
     local corners = {}
@@ -521,7 +499,7 @@ local function DragStart()
     Property(record, "points", ReadPoints, SetPoints, ReadPoints(record.frame))
     dragPoints = ReadPoints(record.frame); dragging = true
     Must(record.frame.StartMoving, record.frame)
-    Map.Features.Hover.Controller.Enter()
+    callbacks.hoverEnter()
 end
 local function DragStop()
     if not dragging then return end
@@ -532,48 +510,7 @@ local function DragStop()
     local x, y = MapCenter()
     x, y = Position(x, y, store.preferences)
     if positionObserver then Must(positionObserver, x, y) end
-    Map.Features.Information.Controller.Apply(store.preferences)
-    if store.preferences.collectButtons then Must(Native.RefreshButtons) end
-    if not store.preferences.collectButtons then Must(Native.RefreshHover) end
-end
-local function Editor()
-    if editor then return end
-    editor = UI.CreateContainer("BootyMapEditOverlay", Minimap)
-    state.editFrame = editor
-    editor:SetAllPoints(Minimap); editor:SetFrameStrata("DIALOG"); editor:SetFrameLevel(Minimap:GetFrameLevel() + 30)
-    UI.Window.ApplyProjectSurface(editor, nil, nil, 0.25)
-    editor:EnableMouse(true); editor:RegisterForDrag("LeftButton")
-    editor:SetScript("OnDragStart", function() Callback(DragStart) end)
-    editor:SetScript("OnDragStop", function() Callback(DragStop) end)
-    editor:SetScript("OnHide", function() Callback(CancelDrag); state.editing = false end)
-    if UI.CreateHeading then
-        local label = UI.CreateHeading(editor, "BootyMap", 3, "gold", "settings")
-        label:SetPoint("CENTER", editor, "CENTER", 0, 0)
-    end
-    editor:Hide()
-end
-function Native.SetEditing(value)
-    if type(value) ~= "boolean" then return false, "Choose edit mode on or off." end
-    if value and not state.active then return false, "Native minimap is not active." end
-    local ok, reason = Call(function()
-        if value then Editor() end
-        state.editing = value == true
-        RefreshEditor()
-        if state.active then Must(Native.RefreshHover) end
-    end)
-    if not ok then return Notify(reason) end
-    return true
-end
-RefreshEditor = function()
-    if state.active and store and (state.editing or store.preferences.locked == false) then
-        Editor()
-        Property(records.MinimapCluster, "movable", ReadMovable, SetMovable, true)
-        Must(editor.Show, editor)
-    else
-        CancelDrag()
-        if editor then Must(editor.Hide, editor) end
-        if records.MinimapCluster then Property(records.MinimapCluster, "movable", ReadMovable, SetMovable, nil) end
-    end
+    Must(callbacks.dragFinished, store.preferences)
 end
 local function HideOwn(frame)
     if not frame then return true end
@@ -606,14 +543,6 @@ local function ReleaseButton(record)
     end
     buttonRecords[record.name] = nil
 end
-local function StopButtons()
-    if buttonEvents then buttonEvents:UnregisterAllEvents() end
-    for _, record in pairs(buttonRecords) do ReleaseButton(record) end
-    local ok, reason = HideOwn(buttonPanel)
-    if not ok then Fail(reason) end
-    state.buttonCount, state.buttonNames = 0, ""
-    state.buttonStatus = ""
-end
 local nativeButtons = {MinimapZoneTextButton = true, MinimapZoomIn = true, MinimapZoomOut = true,
     GameTimeFrame = true, MiniMapTrackingFrame = true, MiniMapMailFrame = true, MiniMapBattlefieldFrame = true,
     MiniMapWorldMapButton = true, MiniMapMeetingStoneFrame = true, MiniMapTracking = true,
@@ -642,168 +571,39 @@ function Native.ApplyButtonLayer(record, key, reader, setter, desired)
     Property(record, key, reader, setter, desired)
 end
 local function NoDrag() end
-local function Buttons(options)
-    if not options.collectButtons then StopButtons(); return end
-    if Global("MinimapButtonFrame") or (type(IsAddOnLoaded) == "function" and Enabled(IsAddOnLoaded("MinimapButtonFrame"))) then
-        StopButtons(); state.buttonStatus = "MinimapButtonFrame owns addon buttons; disable it and reload to use this panel."
-        return
-    end
-    state.buttonStatus = ""
-    if not buttonPanel then
-        buttonPanel = UI.CreateContainer("BootyMapButtonPanel", UIParent)
-        buttonPanel:SetFrameStrata("MEDIUM"); UI.Window.ApplyProjectSurface(buttonPanel)
-        state.buttonPanel = buttonPanel
-        buttonEvents = UI.CreateContainer("BootyMapButtonEvents", UIParent)
-        buttonEvents:SetScript("OnEvent", function() Native.RefreshButtons() end)
-    end
-    buttonEvents:RegisterEvent("ADDON_LOADED"); buttonEvents:RegisterEvent("PLAYER_ENTERING_WORLD")
-    local exceptions = Map.Services.Configuration.ParseButtonNames(options.buttonExceptions)
-    local ranks = Map.Services.Configuration.ParseButtonNames(options.buttonOrder)
-    local includes = Map.Services.Configuration.ParseButtonNames(options.buttonIncludes)
-    local list, seen = {}, {}
-    local function Add(frame, explicitOnly)
-        if not foreignButtons[frame] and not seen[frame] and ButtonCandidate(frame, exceptions, includes) then
-            seen[frame] = explicitOnly and "explicit" or true; table.insert(list, frame)
-        end
-    end
-    for _, record in pairs(buttonRecords) do
-        if record.frame:GetParent() ~= buttonPanel or (record.explicitOnly and not includes[record.name]) or not ButtonCandidate(record.frame, exceptions, includes) then ReleaseButton(record)
-        else Add(record.frame, record.explicitOnly) end
-    end
-    -- Scan only the minimap and one container level. Never enumerate unrelated
-    -- global frames or collect unnamed pins; discovery runs on events/refresh.
-    for _, owner in ipairs({Minimap, MinimapCluster}) do
-        for _, child in ipairs({owner:GetChildren()}) do
-            Add(child)
-            if child ~= Minimap and child:GetObjectType() == "Frame" and child.GetChildren then
-                for _, nested in ipairs({child:GetChildren()}) do Add(nested) end
-            end
-        end
-    end
-    for name in pairs(includes) do local frame = Global(name); if frame then Add(frame, true) end end
-    table.sort(list, function(a, b)
-        local an, bn = a:GetName(), b:GetName()
-        local ar, br = ranks[an] or 9999, ranks[bn] or 9999
-        if ar ~= br then return ar < br end
-        return an < bn
-    end)
-    local count = table.getn(list)
-    state.buttonCount = count
-    if count == 0 then state.buttonNames = ""; buttonPanel:Hide(); return end
-    local columns, size, gap = math.min(count, options.buttonColumns), options.buttonSize, options.buttonSpacing
-    local rows, names = math.ceil(count / columns), {}
-    buttonPanel:SetWidth(12 + columns * size + (columns - 1) * gap)
-    buttonPanel:SetHeight(12 + rows * size + (rows - 1) * gap)
-    local ratio = Minimap:GetEffectiveScale() / UIParent:GetEffectiveScale()
-    local x, y = MapCenter()
-    local half, halfY = Minimap:GetWidth() * ratio / 2, Minimap:GetHeight() * ratio / 2
-    local pw, ph = buttonPanel:GetWidth(), buttonPanel:GetHeight()
-    local side, screenW, screenH = options.buttonSide, UIParent:GetWidth(), UIParent:GetHeight()
-    local panelGap = Map.Features.Information.Controller.GetPanelGap
-    -- When the map touches a screen edge, prefer the opposite side over
-    -- clamping a panel on top of the map. Persist the user's requested side.
-    if side == "top" and y + halfY + panelGap(side) + ph > screenH then side = "bottom"
-    elseif side == "bottom" and y - halfY - panelGap(side) - ph < 0 then side = "top"
-    elseif side == "left" and x - half - 8 - pw < 0 then side = "right"
-    elseif side == "right" and x + half + 8 + pw > screenW then side = "left" end
-    if side == "top" then y = y + halfY + panelGap(side) + ph / 2
-    elseif side == "bottom" then y = y - halfY - panelGap(side) - ph / 2
-    elseif side == "left" then x = x - half - 8 - pw / 2
-    else x = x + half + 8 + pw / 2 end
-    x = math.max(pw / 2, math.min(UIParent:GetWidth() - pw / 2, x))
-    y = math.max(ph / 2, math.min(UIParent:GetHeight() - ph / 2, y))
-    buttonPanel:ClearAllPoints(); buttonPanel:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
-    for index, frame in ipairs(list) do
-        local record = Record(frame:GetName(), frame); buttonRecords[record.name] = record
-        record.explicitOnly = seen[frame] == "explicit"
-        Property(record, "parent", ReadParent, SetParent, buttonPanel)
-        Property(record, "scale", ReadScale, SetScale, 1)
-        Property(record, "width", ReadWidth, SetWidth, size)
-        Property(record, "height", ReadHeight, SetHeight, size)
-        Native.ApplyButtonLayer(record, "strata", ReadStrata, SetStrata, "MEDIUM")
-        Native.ApplyButtonLayer(record, "level", ReadLevel, SetLevel, buttonPanel:GetFrameLevel() + 1)
-        local column, row = math.mod(index - 1, columns), math.floor((index - 1) / columns)
-        Property(record, "points", ReadPoints, SetPoints, {{"TOPLEFT", buttonPanel, "TOPLEFT", 6 + column * (size + gap), -6 - row * (size + gap)}})
-        Script(record, "OnDragStart", NoDrag); Script(record, "OnDragStop", NoDrag)
-        names[index] = record.name
-    end
-    state.buttonNames = table.concat(names, ", ")
-    buttonPanel:Show()
+function Native.OwnsGeometry()
+    return state.active and store ~= nil and not (mask and (mask.foreign or Minimap.SetMaskTexture ~= mask.guard))
 end
-function Native.RefreshButtons()
-    if not state.active or not store then return false, "Enable BootyMap before refreshing buttons." end
-    local ok, reason = Call(Buttons, store.preferences)
-    if not ok then return Notify(reason) end
-    return Native.RefreshHover()
+function Native.GetGeometry()
+    if not Native.OwnsGeometry() then return nil, "BootyMap does not own the active minimap geometry." end
+    return store.preferences.shape, Minimap:GetWidth(), Minimap:GetHeight()
 end
-local function HoverEnter(original)
-    Callback(Map.Features.Hover.Controller.Enter)
-    if original then Callback(original) end
+function Native.ContainsPoint(x, y, inset)
+    local shape, width, height = Native.GetGeometry()
+    if not shape then return false end
+    return Map.Services.Geometry.Contains(shape, width, height, x, y, inset)
 end
-local function HoverLeave(original)
-    Callback(Map.Features.Hover.Controller.Leave)
-    if original then Callback(original) end
+function Native.SetPositionObserver(callback) positionObserver = type(callback) == "function" and callback or nil end
+
+function Native.GetFrame() return Minimap end
+function Native.IsVisible() return Minimap:IsVisible() end
+function Native.IsWorldMapOpen()
+    local shown = WorldMapFrame and WorldMapFrame:IsShown()
+    return shown ~= nil and shown ~= false and shown ~= 0
 end
-local function HoverApply()
-    local options = store.preferences
-    local roots, targets, seen = {}, {}, {}
-    local function Root(record)
-        if record and not seen[record] then seen[record] = true; table.insert(roots, record) end
-    end
-    local function Target(record)
-        if record then table.insert(targets, {record = record, base = record.frame:GetAlpha()}) end
-    end
-    -- Release the old leases before sampling baseline opacity for the next set.
-    Map.Features.Hover.Controller.Stop()
-    Root(records.Minimap); Root(records.MinimapZoneTextButton)
-    if options.hoverZone and options.zoneVisible then Target(records.MinimapZoneTextButton) end
-    for _, spec in ipairs(widgetSpecs) do
-        local record = records[spec[1]]
-        if record and not options[spec[2]] then
-            Root(record)
-            if options.hoverNativeControls then Target(record) end
-        end
-    end
-    local information = Map.Features.Information.Controller.GetState()
-    if information.active then
-        if options.clockVisible then Root(Record("BootyMapHoverClockRow", information.clockRow)) end
-        if options.coordsVisible then Root(Record("BootyMapHoverCoordsRow", information.coordsRow)) end
-        if options.hoverInformation then Target(Record("BootyMapHoverInformation", information.frame)) end
-    end
-    if buttonPanel and options.collectButtons and state.buttonCount > 0 then
-        Root(Record("BootyMapHoverPanel", buttonPanel))
-        for _, record in pairs(buttonRecords) do Root(record) end
-        if options.hoverButtons then Target(records.BootyMapHoverPanel) end
-    end
-    if options.hoverBorder then
-        if options.border == "native" then Target(records.MinimapBorder); Target(records.MinimapBorderTop)
-        elseif options.border == "booty" and surface then Target(Record("BootyMapHoverBorder", surface)) end
-    end
-    if editor and Enabled(editor:IsShown()) then Root(Record("BootyMapHoverEditor", editor)) end
-    Map.Features.Hover.Controller.Apply(options, roots, targets)
+function Native.GetScaleRatio() return Minimap:GetEffectiveScale() / UIParent:GetEffectiveScale() end
+function Native.GetInformationBounds()
+    local _, y = Minimap:GetCenter()
+    local ratio = Native.GetScaleRatio()
+    return y, Minimap:GetHeight() * ratio / 2, ratio, UIParent:GetHeight()
 end
-function Native.RefreshHover()
-    if not state.active or not store then return false, "Native minimap is not active." end
-    local ok, reason = Call(HoverApply)
-    if not ok then return Notify(reason) end
-    return true
-end
-function Native.Stop()
-    state.active, state.editing = false, false
-    if pingSlot then pingSlot.enabled = false end
-    if zoneSlot then zoneSlot.enabled = false end
-    if mask then mask.enabled = false end
-    local failures = {}
+
+function Native.RestoreProperties(failures)
+
     local function Attempt(callback, ...)
         local ran, ok, reason = Call(callback, unpack(arg))
         if not ran or ok == false then table.insert(failures, tostring(ran and reason or ok)) end
     end
-    Attempt(CancelDrag)
-    Attempt(Map.Adapters.Compatibility.Stop)
-    Attempt(Map.Features.Hover.Controller.Stop)
-    Attempt(Map.Features.Information.Controller.Stop)
-    Attempt(StopButtons)
-    Attempt(HideOwn, editor); Attempt(HideOwn, surface)
     local env = type(getfenv) == "function" and getfenv(0) or _G
     if pingSlot then
         local ok, reason = ReleaseSlot(env, "Minimap_SetPing", pingSlot.original, pingSlot.guard)
@@ -832,13 +632,8 @@ function Native.Stop()
     records, store, state.failure = {}, nil, nil
     return true
 end
-local function ApplyAll()
-    CheckOwner()
-    -- StartMoving writes transient anchors owned by this drag session. Resolve
-    -- them before a settings/profile refresh performs ownership comparisons.
-    CancelDrag()
-    Map.Features.Hover.Controller.Stop()
-    local options = store.preferences
+
+function Native.ApplyProperties(options)
     state.compatibility = ""
     local map, cluster = Record("Minimap"), Record("MinimapCluster")
     if not map or not cluster then Fail("Native minimap is unavailable.") end
@@ -858,84 +653,118 @@ local function ApplyAll()
     Property(map, "zoom", ReadZoom, SetZoom, options.zoom >= 0 and math.min(options.zoom, Minimap:GetZoomLevels() - 1) or nil)
     if Finite(options.x) and Finite(options.y) then Position(options.x, options.y, options)
     else Property(cluster, "points", ReadPoints, SetPoints, nil) end
-    Border(options); Zone(options); Widgets(options)
-    Map.Features.Information.Controller.Apply(options)
-    Buttons(options)
-    Map.Adapters.Compatibility.Apply(options, mapWidth, mapHeight)
-    if options.shape ~= "circle" and (Global("pfQuest") or Global("pfDB")) then
-        Note("pfQuest corner discovery remains circular; viewport clipping is optional. Its files and the pfUI namespace stay unchanged.")
-    end
-    RefreshEditor()
-    Map.Features.Hover.Controller.Refresh()
+    return mapWidth, mapHeight
 end
-function Native.Apply(value)
-    if not state.active then return false, "Native minimap is not active." end
-    local valid, failure = Map.Services.Configuration.Validate(value)
-    if not valid then return false, failure end
-    if not value or type(value.preferences) ~= "table" then return false, "Minimap preferences are unavailable." end
-    store = value
-    local ok, reason = Call(ApplyAll)
-    if not ok then return Notify(reason) end
-    state.failure = nil
-    return true
-end
-function Native.Start(value)
-    local valid, failure = Map.Services.Configuration.Validate(value)
-    if not valid then return false, failure end
-    if not value or type(value.preferences) ~= "table" then return false, "Minimap preferences are unavailable." end
-    if state.restorationBlocked then local ok, reason = Native.Stop(); if not ok then return false, reason end end
-    state.active = true
-    local ok, reason = Native.Apply(value)
-    if not ok and state.active then return Notify(reason) end
-    return ok, reason
-end
-function Native.GetState() return state end
-function Native.OwnsGeometry()
-    return state.active and store ~= nil and not (mask and (mask.foreign or Minimap.SetMaskTexture ~= mask.guard))
-end
-function Native.GetGeometry()
-    if not Native.OwnsGeometry() then return nil, "BootyMap does not own the active minimap geometry." end
-    return store.preferences.shape, Minimap:GetWidth(), Minimap:GetHeight()
-end
-function Native.ContainsPoint(x, y, inset)
-    local shape, width, height = Native.GetGeometry()
-    if not shape then return false end
-    return Map.Services.Geometry.Contains(shape, width, height, x, y, inset)
-end
-function Native.ReportInformationFailure(reason) return Notify(reason) end
-function Native.SetFailureObserver(callback) failureObserver = type(callback) == "function" and callback or nil end
-function Native.SetPositionObserver(callback) positionObserver = type(callback) == "function" and callback or nil end
-Map.Features.Hover.Controller.Configure({
-    refresh = HoverApply,
-    initialAlpha = function(record, value) Property(record, "alpha", ReadAlpha, SetAlpha, value) end,
-    animateAlpha = function(record, value)
-        local lease = record.leases.alpha
-        if not lease or not PropertyEqual("alpha", record.frame:GetAlpha(), lease.applied) then Fail(record.name .. " alpha has another owner.") end
-        if PropertyEqual("alpha", lease.applied, value) then return end
-        local result = record.frame:SetAlpha(value)
-        local after = record.frame:GetAlpha(); lease.applied = after
-        if result == false or not PropertyEqual("alpha", after, value) then Fail(WriteFailure(record, "alpha", value, after)) end
-    end,
-    releaseAlpha = function(record) local ok, reason = ReleaseProperty(record, "alpha"); if not ok then Fail(reason) end end,
-    bind = function(record, enabled)
-        if not record.frame.GetScript then return end
-        if record.name == "BootyMapHoverPanel" then record.frame:EnableMouse(enabled and 1 or nil) end
-        Script(record, "OnEnter", enabled and HoverEnter or nil)
-        Script(record, "OnLeave", enabled and HoverLeave or nil)
-    end,
-    force = function() return state.editing or dragging end,
-    failure = Notify,
-})
 
-function Native.GetFrame() return Minimap end
-function Native.IsVisible() return Minimap:IsVisible() end
-function Native.IsWorldMapOpen()
-    local shown = WorldMapFrame and WorldMapFrame:IsShown()
-    return shown ~= nil and shown ~= false and shown ~= 0
+-- Explicit client/lease boundary. These operations do not coordinate feature controllers.
+function Native.Configure(value) callbacks = value; state = value.state end
+Native.Invoke = Call
+Native.Must = Must
+Native.Fail = Fail
+Native.ReportFailure = Notify
+Native.HideOwned = HideOwn
+Native.CancelDrag = CancelDrag
+function Native.Begin(value) store = value; state.active = true end
+function Native.SetStore(value) store = value end
+function Native.Prepare() CheckOwner(); CancelDrag() end
+function Native.Disarm()
+    state.active, state.editing = false, false
+    if pingSlot then pingSlot.enabled = false end
+    if zoneSlot then zoneSlot.enabled = false end
+    if mask then mask.enabled = false end
 end
-function Native.GetScaleRatio() return Minimap:GetEffectiveScale() / UIParent:GetEffectiveScale() end
-function Native.GetInformationBounds()
-    local _, y = Minimap:GetCenter()
-    local ratio = Native.GetScaleRatio()
-    return y, Minimap:GetHeight() * ratio / 2, ratio, UIParent:GetHeight()
+function Native.ApplyBorder(options) Border(options) end
+function Native.ApplyWidgets(options) Zone(options); Widgets(options) end
+function Native.SetMovable(value)
+    if records.MinimapCluster then Property(records.MinimapCluster, "movable", ReadMovable, SetMovable, value) end
 end
+function Native.SetEditFlag(value) state.editing = value == true end
+function Native.DecorationForced() return state.editing or dragging end
+function Native.EditorDragStart() Callback(DragStart) end
+function Native.EditorDragStop() Callback(DragStop) end
+function Native.EditorHidden() Callback(CancelDrag); state.editing = false end
+function Native.GetSurfaceLayer() return Minimap:GetFrameStrata(), math.max(0, Minimap:GetFrameLevel() - 1) end
+function Native.GetEditorLevel() return Minimap:GetFrameLevel() + 30 end
+function Native.HasButtonCollector()
+    return Global("MinimapButtonFrame") or (type(IsAddOnLoaded) == "function" and Enabled(IsAddOnLoaded("MinimapButtonFrame")))
+end
+function Native.IsButtonCandidate(frame, exceptions, includes)
+    return not foreignButtons[frame] and ButtonCandidate(frame, exceptions, includes)
+end
+function Native.VisitButtons(visitor)
+    for _, record in pairs(buttonRecords) do visitor(record.frame, record.explicitOnly) end
+end
+function Native.ReleaseButton(frame) ReleaseButton(buttonRecords[frame:GetName()]) end
+function Native.ReleaseButtons() for _, record in pairs(buttonRecords) do ReleaseButton(record) end end
+function Native.IsButtonInPanel(frame, panel) return frame:GetParent() == panel end
+function Native.ButtonName(frame) return frame:GetName() end
+function Native.FindButton(name) return Global(name) end
+function Native.DiscoverButtons(add)
+    for _, owner in ipairs({Minimap, MinimapCluster}) do
+        for _, child in ipairs({owner:GetChildren()}) do
+            add(child)
+            if child ~= Minimap and child:GetObjectType() == "Frame" and child.GetChildren then
+                for _, nested in ipairs({child:GetChildren()}) do add(nested) end
+            end
+        end
+    end
+end
+function Native.GetPanelBounds()
+    local ratio = Minimap:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local x, y = MapCenter()
+    return x, y, Minimap:GetWidth() * ratio / 2, Minimap:GetHeight() * ratio / 2, UIParent:GetWidth(), UIParent:GetHeight()
+end
+function Native.PlaceButton(frame, panel, size, x, y, explicitOnly)
+    local record = Record(frame:GetName(), frame); buttonRecords[record.name] = record
+    record.explicitOnly = explicitOnly
+    Property(record, "parent", ReadParent, SetParent, panel)
+    Property(record, "scale", ReadScale, SetScale, 1)
+    Property(record, "width", ReadWidth, SetWidth, size)
+    Property(record, "height", ReadHeight, SetHeight, size)
+    Native.ApplyButtonLayer(record, "strata", ReadStrata, SetStrata, "MEDIUM")
+    Native.ApplyButtonLayer(record, "level", ReadLevel, SetLevel, panel:GetFrameLevel() + 1)
+    Property(record, "points", ReadPoints, SetPoints, {{"TOPLEFT", panel, "TOPLEFT", x, y}})
+    Script(record, "OnDragStart", NoDrag); Script(record, "OnDragStop", NoDrag)
+end
+function Native.InitialHoverAlpha(record, value) Property(record, "alpha", ReadAlpha, SetAlpha, value) end
+function Native.AnimateHoverAlpha(record, value)
+    local lease = record.leases.alpha
+    if not lease or not PropertyEqual("alpha", record.frame:GetAlpha(), lease.applied) then Fail(record.name .. " alpha has another owner.") end
+    if PropertyEqual("alpha", lease.applied, value) then return end
+    local result = record.frame:SetAlpha(value)
+    local after = record.frame:GetAlpha(); lease.applied = after
+    if result == false or not PropertyEqual("alpha", after, value) then Fail(WriteFailure(record, "alpha", value, after)) end
+end
+function Native.ReleaseHoverAlpha(record) local ok, reason = ReleaseProperty(record, "alpha"); if not ok then Fail(reason) end end
+local function HoverEnter(original) Callback(callbacks.hoverEnter); if original then Callback(original) end end
+local function HoverLeave(original) Callback(callbacks.hoverLeave); if original then Callback(original) end end
+function Native.BindHover(record, enabled)
+    if not record.frame.GetScript then return end
+    if record.name == "BootyMapHoverPanel" then record.frame:EnableMouse(enabled and 1 or nil) end
+    Script(record, "OnEnter", enabled and HoverEnter or nil); Script(record, "OnLeave", enabled and HoverLeave or nil)
+end
+function Native.CreateHoverCollector(options)
+    local roots, targets, seen = {}, {}, {}
+    local function Root(record)
+        if record and not seen[record] then seen[record] = true; table.insert(roots, record) end
+    end
+    local function Target(record) if record then table.insert(targets, {record = record, base = record.frame:GetAlpha()}) end end
+    local collector = {roots = roots, targets = targets}
+    function collector:Root(name, frame) Root(Record(name, frame)) end
+    function collector:Target(name, frame) Target(Record(name, frame)) end
+    function collector:Decorations()
+        if options.hoverBorder and options.border == "native" then Target(records.MinimapBorder); Target(records.MinimapBorderTop) end
+    end
+    Root(records.Minimap); Root(records.MinimapZoneTextButton)
+    if options.hoverZone and options.zoneVisible then Target(records.MinimapZoneTextButton) end
+    for _, spec in ipairs(widgetSpecs) do
+        local record = records[spec[1]]
+        if record and not options[spec[2]] then Root(record); if options.hoverNativeControls then Target(record) end end
+    end
+    return collector
+end
+
+Native.Note = Note
+function Native.HasQuestAddons() return Global("pfQuest") or Global("pfDB") end
+
+function Native.IsActive() return state.active end

@@ -103,3 +103,5 @@ function Compatibility.Apply(value, mapWidth, mapHeight)
     end
 end
 function Compatibility.GetState() return state end
+
+function Compatibility.GetStatus() return state.status end

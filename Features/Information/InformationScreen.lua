@@ -33,5 +33,22 @@ function Screen.Create(parent, onShow, onHide, onEvent)
         Layout(self, self.clockText, self.clockRow, options.clockVisible, clockSide, clockOffset, options)
         Layout(self, self.coordsText, self.coordsRow, options.coordsVisible, coordsSide, coordsOffset, options)
     end
+    function view:SetClock(text) self.clockText:SetText(text) end
+    function view:SetCoordinates(text) self.coordsText:SetText(text) end
+    function view:SetHoverRows(value) self.clockRow:EnableMouse(value and 1 or nil);self.coordsRow:EnableMouse(value and 1 or nil) end
+    function view:AppendHover(options,collector)
+        if options.clockVisible then collector:Root("BootyMapHoverClockRow",self.clockRow) end
+        if options.coordsVisible then collector:Root("BootyMapHoverCoordsRow",self.coordsRow) end
+        if options.hoverInformation then collector:Target("BootyMapHoverInformation",self.frame) end
+    end
+    function view:SetUpdate(callback) self.frame:SetScript("OnUpdate",callback) end
+    function view:SubscribeCoordinates()
+        self.frame:RegisterEvent("PLAYER_ENTERING_WORLD");self.frame:RegisterEvent("ZONE_CHANGED")
+        self.frame:RegisterEvent("ZONE_CHANGED_NEW_AREA");self.frame:RegisterEvent("MINIMAP_ZONE_CHANGED")
+    end
+    function view:Unsubscribe() self.frame:UnregisterAllEvents() end
+    function view:IsVisible() return self.frame:IsVisible() end
+    function view:Show() self.frame:Show() end
+    function view:Hide() self.frame:Hide() end
     return view
 end

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.19 — 2026-12-09
+
+- Complete separation of native ownership, feature coordination, icon-panel policy/layout and passive minimap screens without changing settings or behavior.
+
 ## 0.1.0-dev.18 — 2026-12-08
 
 - Organize lifecycle, settings, minimap adapters and information/hover features by responsibility. Existing appearance, saved settings, profiles and public APIs remain unchanged.

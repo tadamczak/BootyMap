@@ -3,7 +3,7 @@ local Runtime = Map.Core.Runtime
 Map.GetMinimapGeometry = Map.Adapters.NativeMinimap.GetGeometry
 Map.ContainsMinimapPoint = Map.Adapters.NativeMinimap.ContainsPoint
 function Map.GetProfilingTargets()
-    local D, Native = BootyLib.Diagnostics, Map.Adapters.NativeMinimap
+    local D, Native = BootyLib.Diagnostics, Map.Features.Minimap.Controller
     local descriptor = D.CreateProfilingDescriptor(Map.version,
         "Minimap appearance/button/hover refresh, clock/coordinate services and existing active information/hover scripts. New scripts after Start, native/GPU drawing and the private drag-position observer are outside the fixed scope.")
     D.AddProfilingFunction(descriptor, Native, "Apply", "Minimap apply")
@@ -17,12 +17,13 @@ function Map.GetProfilingTargets()
     D.AddProfilingFunction(descriptor, information, "Apply", "Information layout")
     D.AddProfilingFunction(descriptor, hover, "Enter", "Hover enter")
     D.AddProfilingFunction(descriptor, hover, "Leave", "Hover leave")
-    local informationState = information and information.GetState and information.GetState()
-    local hoverState = hover and hover.GetState and hover.GetState()
-    D.AddProfilingScript(descriptor, informationState and informationState.frame, "OnUpdate", "Active information update", true)
-    D.AddProfilingScript(descriptor, informationState and informationState.frame, "OnEvent", "Information events", true)
-    D.AddProfilingScript(descriptor, hoverState and hoverState.frame, "OnUpdate", "Active hover animation", true)
+    local informationFrame=information.GetProfilingFrame()
+    local hoverFrame=hover.GetProfilingFrame()
+    D.AddProfilingScript(descriptor, informationFrame, "OnUpdate", "Active information update", true)
+    D.AddProfilingScript(descriptor, informationFrame, "OnEvent", "Information events", true)
+    D.AddProfilingScript(descriptor, hoverFrame, "OnUpdate", "Active hover animation", true)
     return descriptor
 end
 
+Map.Core.Composition.Configure()
 Map.Core.Product.Register()

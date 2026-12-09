@@ -2,7 +2,7 @@
 ## Title: BootyMap
 ## Notes: Native minimap layout and appearance. Standalone or integrated into Booty Suite.
 ## Author: Mukla
-## Version: 0.1.0-dev.18
+## Version: 0.1.0-dev.19
 ## Dependencies: BootyLib
 ## SavedVariables: BootyMapDB
 
@@ -17,6 +17,11 @@ Features\Hover\HoverController.lua
 Features\Minimap\MinimapCompatibilityAdapter.lua
 Features\Minimap\NativeMinimapAdapter.lua
 Features\Minimap\MinimapScreen.lua
+Features\Minimap\MinimapDecorationScreen.lua
+Features\AddonButtons\AddonButtonScreen.lua
+Features\AddonButtons\AddonButtonController.lua
+Features\Minimap\MinimapController.lua
+Core\CompositionController.lua
 Core\MapLifecycleController.lua
 Core\Settings.lua
 Core\ProductController.lua

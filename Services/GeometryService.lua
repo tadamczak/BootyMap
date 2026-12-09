@@ -45,3 +45,40 @@ function Geometry.InformationSide(side, options, y, half, ratio, screenHeight)
     if side == "top" and screenHeight - y * ratio - half < required then return "bottom" end
     return side
 end
+
+function Geometry.PanelSize(count, options)
+    local columns = math.min(count, options.buttonColumns)
+    local rows, size, gap = math.ceil(count / columns), options.buttonSize, options.buttonSpacing
+    return 12 + columns * size + (columns - 1) * gap, 12 + rows * size + (rows - 1) * gap, columns
+end
+function Geometry.PanelSide(side,x,y,half,halfY,pw,ph,screenW,screenH,gap)
+    if side == "top" and y + halfY + gap + ph > screenH then return "bottom"
+    elseif side == "bottom" and y - halfY - gap - ph < 0 then return "top"
+    elseif side == "left" and x - half - 8 - pw < 0 then return "right"
+    elseif side == "right" and x + half + 8 + pw > screenW then return "left" end
+    return side
+end
+function Geometry.PanelPosition(side,x,y,half,halfY,pw,ph,screenW,screenH,gap)
+    if side == "top" then y = y + halfY + gap + ph / 2
+    elseif side == "bottom" then y = y - halfY - gap - ph / 2
+    elseif side == "left" then x = x - half - 8 - pw / 2
+    else x = x + half + 8 + pw / 2 end
+    return math.max(pw / 2,math.min(screenW-pw/2,x)), math.max(ph/2,math.min(screenH-ph/2,y))
+end
+function Geometry.PanelSlot(index,columns,size,gap)
+    local column,row=math.mod(index-1,columns),math.floor((index-1)/columns)
+    return 6+column*(size+gap),-6-row*(size+gap)
+end
+function Geometry.InformationLayout(options,clockSide,coordsSide)
+    local offset = options.zoneVisible and options.zoneFontSize + 12 or 4
+    local clockOffset = clockSide == options.zonePosition and offset or 4
+    local coordsOffset = coordsSide == options.zonePosition and offset or 4
+    if options.clockVisible and coordsSide == clockSide then coordsOffset = coordsOffset + options.informationFontSize + 6 end
+    return clockOffset,coordsOffset
+end
+function Geometry.InformationGap(options,clockSide,coordsSide,clockOffset,coordsOffset,side,ratio)
+    local extent=0
+    if options.clockVisible and clockSide == side then extent=clockOffset+options.informationFontSize+4 end
+    if options.coordsVisible and coordsSide == side then extent=math.max(extent,coordsOffset+options.informationFontSize+4) end
+    return math.max(8,extent*ratio+6)
+end
