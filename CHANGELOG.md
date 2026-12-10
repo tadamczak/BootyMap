@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.22 — 2026-12-10
+
+- Declare verified profiling call signatures for safe BootyProfiler timing and heap attribution; gameplay behavior is unchanged.
+
 ## 0.1.0-dev.21 — 2026-12-09
 
 - Limit information and addon-button controllers to their required native operations; preserve appearance, settings and behavior.

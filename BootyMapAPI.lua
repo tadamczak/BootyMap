@@ -19,9 +19,9 @@ function Map.GetProfilingTargets()
     D.AddProfilingFunction(descriptor, hover, "Leave", "Hover leave")
     local informationFrame=information.GetProfilingFrame()
     local hoverFrame=hover.GetProfilingFrame()
-    D.AddProfilingScript(descriptor, informationFrame, "OnUpdate", "Active information update", true)
-    D.AddProfilingScript(descriptor, informationFrame, "OnEvent", "Information events", true)
-    D.AddProfilingScript(descriptor, hoverFrame, "OnUpdate", "Active hover animation", true)
+    D.AddProfilingScript(descriptor, informationFrame, "OnUpdate", "Active information update", true, 0, 0)
+    D.AddProfilingScript(descriptor, informationFrame, "OnEvent", "Information events", true, 0, 0)
+    D.AddProfilingScript(descriptor, hoverFrame, "OnUpdate", "Active hover animation", true, 0, 0)
     return descriptor
 end
 
